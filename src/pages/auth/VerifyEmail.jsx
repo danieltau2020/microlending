@@ -1,34 +1,34 @@
-import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import toast from 'react-hot-toast';
-import { supabase } from '../../lib/supabase.js';
-import { Button, Input, Card } from '../../components/ui.jsx';
+import { Card, Button } from '../../components/ui.jsx';
+import { Mail, ArrowRight } from 'lucide-react';
 
 export default function VerifyEmail() {
   const { state } = useLocation();
   const nav = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm();
-
-  const onSubmit = async ({ token }) => {
-    setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({ email: state?.email || '', token, type: 'email' });
-    setLoading(false);
-    if (error) return toast.error('Invalid or expired code.');
-    toast.success('Email verified!');
-    nav('/app');
-  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-      <Card className="w-full max-w-md">
-        <h1 className="text-xl font-semibold">Verify your email</h1>
-        <p className="mt-1 text-sm text-slate-500">Enter the code we sent to {state?.email}.</p>
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
-          <Input label="Verification code" placeholder="12345678" {...register('token', { required: 'Required', minLength: 6, maxLength: 8 })} error={errors.token?.message} />
-          <Button type="submit" loading={loading} className="w-full">Verify</Button>
-        </form>
+      <Card className="w-full max-w-md text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-100">
+          <Mail className="h-7 w-7 text-brand-600" />
+        </div>
+        <h1 className="text-xl font-semibold text-slate-900">Check your inbox</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          We've sent a confirmation link to <br />
+          <span className="font-medium text-slate-900">{state?.email || 'your email address'}</span>
+        </p>
+        <p className="mt-4 text-sm text-slate-500">
+          Click the link in the email to verify your account and start your free trial.
+        </p>
+        
+        <div className="mt-6 space-y-3">
+          <Button className="w-full" onClick={() => nav('/signin')}>
+            Go to Sign In <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+          <p className="text-xs text-slate-400">
+            Didn't get the email? Check your spam folder.
+          </p>
+        </div>
       </Card>
     </div>
   );
