@@ -81,7 +81,9 @@ export default function Landing() {
         <div className="mx-auto max-w-3xl px-4 text-center">
           <h2 className="text-3xl font-bold">Ready to grow your dinau business?</h2>
           <p className="mt-3 text-brand-100">Join hundreds of PNG lenders running smarter operations.</p>
-          <Link to="/signup"><Button size="lg" className="mt-6 bg-white text-brand-600 hover:bg-slate-100">Start free trial</Button></Link>
+          <Link to="/signup"><Button size="lg" variant="secondary" className="mt-6">
+            Start free trial
+          </Button></Link>
         </div>
       </section>
 
