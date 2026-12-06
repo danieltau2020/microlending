@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase.js';
 import { Button, Input, Card } from '../../components/ui.jsx';
-import { Wallet, CheckCircle2 } from 'lucide-react';
+import { Wallet, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export default function SignUp() {
   const [loading, setLoading] = useState(false);
@@ -29,12 +29,26 @@ export default function SignUp() {
     
     setLoading(false);
     
-    // DEBUG: Show alert with the exact error
     if (error) {
-      alert('ERROR DEBUG:\n\n' + JSON.stringify(error, null, 2));
+      console.error('Signup error:', error);
       
-      const errorMsg = String(error?.message || error?.error_description || error?.error || 'An error occurred');
-      toast.error(errorMsg, { duration: 5000 });
+      // Handle specific error cases with friendly messages
+      if (error.status === 500 || error.name === 'AuthRetryableFetchError') {
+        toast.error(
+          'Our servers are busy right now. Please try again in a moment.',
+          { duration: 5000, icon: <AlertTriangle className="text-amber-500" /> }
+        );
+      } else if (error.message?.includes('already registered') || error.message?.includes('User already registered')) {
+        toast.error('This email is already registered. Please sign in instead.', { duration: 5000 });
+      } else if (error.message?.includes('password')) {
+        toast.error('Password must be at least 8 characters.', { duration: 4000 });
+      } else if (error.message?.includes('invalid email')) {
+        toast.error('Please enter a valid email address.', { duration: 4000 });
+      } else if (error.message?.includes('rate limit') || error.message?.includes('too many')) {
+        toast.error('Too many attempts. Please wait a few minutes.', { duration: 5000 });
+      } else {
+        toast.error(error.message || 'Could not create account. Please try again.', { duration: 4000 });
+      }
       return;
     }
     
