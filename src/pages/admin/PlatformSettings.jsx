@@ -6,6 +6,7 @@ import { checkIsPlatformAdmin, fetchBankDetails } from '../../lib/billing.js';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Building2 } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function PlatformSettings() {
   const [isAdmin, setIsAdmin] = useState(null);
@@ -29,7 +30,7 @@ export default function PlatformSettings() {
 
   const onSubmit = async (data) => {
     const { error } = await supabase.from('platform_settings').update(data).eq('id', 1);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError($1));
     toast.success('Platform settings saved.');
   };
 

@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { Plus, Search, Users, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PLANS } from '../lib/constants.js';
+import { friendlyError } from '@/lib/errors.js';
 
 const TIER_TONE = { new: 'slate', trusted: 'blue', vip: 'purple', blacklisted: 'red' };
 
@@ -111,7 +112,7 @@ function CustomerModal({ open, onClose, initial, onSaved }) {
     if (initial?.id) res = await supabase.from('customers').update(payload).eq('id', initial.id);
     else res = await supabase.from('customers').insert(payload);
     setLoading(false);
-    if (res.error) return toast.error(res.error.message);
+    if (res.error) return toast.error(friendlyError($1));
     toast.success(initial?.id ? 'Customer updated.' : 'Customer added.');
     onSaved(); onClose();
   };

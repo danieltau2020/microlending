@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase.js';
 import { Button, Input, Card } from '../../components/ui.jsx';
 import { Wallet, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function SignUp() {
   const [loading, setLoading] = useState(false);
@@ -14,56 +15,39 @@ export default function SignUp() {
   const { register, handleSubmit, formState: { errors } } = useForm();
 
   const onSubmit = async (data) => {
-    setLoading(true);
-    
-    const { data: result, error } = await supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: { 
-        data: { 
-          full_name: data.full_name, 
-          business_name: data.business_name 
-        } 
-      }
-    });
-    
-    setLoading(false);
-    
-    if (error) {
-      console.error('Signup error:', error);
+      setLoading(true);
       
-      // Handle specific error cases with friendly messages
-      if (error.status === 500 || error.name === 'AuthRetryableFetchError') {
-        toast.error(
-          'Our servers are busy right now. Please try again in a moment.',
-          { duration: 5000, icon: <AlertTriangle className="text-amber-500" /> }
-        );
-      } else if (error.message?.includes('already registered') || error.message?.includes('User already registered')) {
-        toast.error('This email is already registered. Please sign in instead.', { duration: 5000 });
-      } else if (error.message?.includes('password')) {
-        toast.error('Password must be at least 8 characters.', { duration: 4000 });
-      } else if (error.message?.includes('invalid email')) {
-        toast.error('Please enter a valid email address.', { duration: 4000 });
-      } else if (error.message?.includes('rate limit') || error.message?.includes('too many')) {
-        toast.error('Too many attempts. Please wait a few minutes.', { duration: 5000 });
-      } else {
-        toast.error(error.message || 'Could not create account. Please try again.', { duration: 4000 });
+      const { data: result, error } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { 
+          data: { 
+            full_name: data.full_name, 
+            business_name: data.business_name 
+          } 
+        }
+      });
+      
+      setLoading(false);
+      
+      if (error) {
+        console.error('Signup error:', error);
+        toast.error(friendlyError(error, 'Could not create account. Please try again.'));
+        return;
       }
-      return;
-    }
-    
-    // Success
-    setEmail(data.email);
-    setSuccess(true);
-    toast.success('Account created! Check your email for the verification code.', {
-      icon: '✉️',
-      duration: 4000
-    });
-    
-    setTimeout(() => {
-      nav('/verify-email', { state: { email: data.email } });
-    }, 1500);
-  };
+
+      // Success
+      setEmail(data.email);
+      setSuccess(true);
+      toast.success('Account created! Check your email for the verification code.', {
+        icon: '✉️',
+        duration: 4000
+      });
+      
+      setTimeout(() => {
+        nav('/verify-email', { state: { email: data.email } });
+      }, 1500);
+    };
 
   if (success) {
     return (

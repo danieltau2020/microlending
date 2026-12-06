@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { Building2, Users, CreditCard, Bell } from 'lucide-react';
 import Billing from './settings/Billing.jsx';
 import Team from './settings/Team.jsx';
+import { friendlyError } from '@/lib/errors.js';
 
 const TABS = [
   { to: '/app/settings', label: 'Business', icon: Building2, end: true },
@@ -51,7 +52,7 @@ function Business() {
     setLoading(true);
     const { error } = await supabase.from('settings').upsert({ org_id: org.id, ...data, updated_at: new Date().toISOString() });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError($1));
     setSettings({ ...settings, ...data });
     toast.success('Settings saved.');
   };

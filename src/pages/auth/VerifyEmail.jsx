@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase.js';
 import { Button, Input, Card } from '../../components/ui.jsx';
 import { Mail, KeyRound, ArrowRight } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function VerifyEmail() {
   const { state } = useLocation();
@@ -30,16 +31,7 @@ export default function VerifyEmail() {
         type: 'email' 
       });
       
-      if (error) {
-        if (error.message.includes('expired')) {
-          toast.error('Code has expired. Please request a new one.');
-        } else if (error.message.includes('invalid')) {
-          toast.error('Invalid code. Please check and try again.');
-        } else {
-          toast.error(error.message || 'Verification failed.');
-        }
-        return;
-      }
+      if (error) return toast.error(friendlyError(error, 'Invalid or expired code.'));
       
       toast.success('Email verified! Redirecting...');
       nav('/app');

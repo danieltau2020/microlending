@@ -12,10 +12,12 @@ export async function generateReference() {
   return data.reference;
 }
 
-export async function uploadReceipt({ orgId, paymentId, file }) {
-  const ext = file.name.split('.').pop();
-  const path = `${orgId}/${paymentId}.${ext}`;
-  const { error } = await supabase.storage.from('receipts').upload(path, file, { upsert: true });
+export async function uploadReceipt({ orgId, key, file }) {
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = `${orgId}/${key}.${ext}`;
+  const { error } = await supabase.storage
+    .from('receipts')
+    .upload(path, file, { upsert: true });
   if (error) throw error;
   return path;
 }

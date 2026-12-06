@@ -10,6 +10,7 @@ import { ArrowLeft, RotateCw, FileDown } from 'lucide-react';
 import { loanStatementPdf } from '../lib/pdf.js';
 import LoanTransferModal from '../components/LoanTransferModal.jsx';
 import { listLoanTransfers, verifyLoanTransfer, rejectLoanTransfer, getLoanReceiptUrl } from '../lib/loan-transfers.js';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function LoanDetail() {
   const { id } = useParams();
@@ -54,7 +55,9 @@ export default function LoanDetail() {
       await verifyLoanTransfer(transferId);
       toast.success('Transfer verified.');
       load();
-    } catch (e) { toast.error(e.message || 'Failed to verify.'); }
+    } catch (e) { 
+        // handleVerify catch:
+        toast.error(friendlyError(e, 'Could not verify this transfer. Please try again.')); }
   };
 
   const handleReject = async () => {
@@ -63,7 +66,9 @@ export default function LoanDetail() {
       toast.success('Transfer rejected.');
       setRejectModal(null); setRejectReason('');
       load();
-    } catch (e) { toast.error(e.message || 'Failed to reject.'); }
+    } catch (e) { 
+      // handleReject catch:
+      toast.error(friendlyError(e, 'Could not reject this transfer. Please try again.')); }
   };
 
   return (
@@ -208,23 +213,28 @@ function RolloverModal({ open, onClose, loan, onSaved }) {
   const { register, handleSubmit } = useForm({ defaultValues: { fee: 0, new_due_date: '', reason: '' } });
   const [loading, setLoading] = useState(false);
   const onSubmit = async (data) => {
-    setLoading(true);
-    const fee = Number(data.fee);
-    await supabase.from('rollovers').insert({
-      org_id: loan.org_id, loan_id: loan.id, fee, new_due_date: data.new_due_date, reason: data.reason
-    });
-    await supabase.from('loans').update({
-      due_date: data.new_due_date,
-      balance: Number(loan.balance) + fee,
-      total_due: Number(loan.total_due) + fee,
-      rollover_count: loan.rollover_count + 1,
-      rollover_fee: Number(loan.rollover_fee) + fee,
-      status: 'active'
-    }).eq('id', loan.id);
-    setLoading(false);
-    toast.success('Loan rolled over.');
-    onClose(); onSaved();
-  };
+      setLoading(true);
+      try {
+        const fee = Number(data.fee);
+        await supabase.from('rollovers').insert({
+          org_id: loan.org_id, loan_id: loan.id, fee, new_due_date: data.new_due_date, reason: data.reason
+        });
+        const { error } = await supabase.from('loans').update({
+          due_date: data.new_due_date,
+          balance: Number(loan.balance) + fee,
+          total_due: Number(loan.total_due) + fee,
+          rollover_count: loan.rollover_count + 1,
+          rollover_fee: Number(loan.rollover_fee) + fee,
+          status: 'active'
+        }).eq('id', loan.id);
+        if (error) throw error;
+        toast.success('Loan rolled over.');
+        onClose(); onSaved();
+      } catch (e) {
+        toast.error(friendlyError(e, 'Could not roll over this loan. Please try again.'));
+      }
+      setLoading(false);
+    };
   return (
     <Modal open={open} onClose={onClose} title="Rollover Loan"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="roll-form" type="submit" loading={loading}>Rollover</Button></>}>

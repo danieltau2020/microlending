@@ -9,6 +9,7 @@ import { Check, Copy, Upload, Building2, Loader2 } from 'lucide-react';
 import { fetchBankDetails, generateReference, uploadReceipt, submitPayment, notifyAdmin } from '../../lib/billing.js';
 import { kina } from '../../lib/format.js';
 import { supabase } from '../../lib/supabase.js';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function Billing() {
   const { org, refresh } = useOrg();
@@ -107,28 +108,29 @@ function PlanCard({ tier, plan, current, banks, org, onSubmitted }) {
       const ref = await generateReference();
       setReference(ref);
       setStep('details');
-    } catch (e) { toast.error('Could not generate reference.'); }
+    } catch (e) { toast.error(friendlyError(e, 'Could not prepare this plan. Please try again.')); }
     setGenerating(false);
   };
 
   const copyRef = () => { navigator.clipboard.writeText(reference); toast.success('Reference copied!'); };
 
   const submit = async () => {
-    if (!file) return toast.error('Please upload your bank receipt.');
-    if (!payerName.trim()) return toast.error('Please enter the payer name.');
+    if (!file) return toast.error('Please choose your bank receipt image first.');
+    if (!payerName.trim()) return toast.error('Please enter your name as it appears on the receipt.');
     setSubmitting(true);
     try {
-      const payment = await submitPayment({
+      const path = await uploadReceipt({ orgId: org.id, key: reference, file }); // upload first
+      await submitPayment({
         orgId: org.id, planTier: tier, amount: plan.price, reference,
-        bankUsed, payerName, receiptPath: null, notes
+        bankUsed, payerName, receiptPath: path, notes
       });
-      const path = await uploadReceipt({ orgId: org.id, paymentId: payment.id, file });
-      await supabase.from('subscription_payments').update({ receipt_url: path }).eq('id', payment.id);
-      await notifyAdmin({ paymentId: payment.id, orgName: org.name, reference, amount: plan.price, planTier: tier });
+      await notifyAdmin({ paymentId: reference, orgName: org.name, reference, amount: plan.price, planTier: tier });
       toast.success('Payment submitted! We\'ll verify it within 24 hours.');
       setStep(null);
       onSubmitted();
-    } catch (e) { toast.error(e.message || 'Submission failed.'); }
+    } catch (e) {
+      toast.error(friendlyError(e, 'Could not submit your payment. Please try again.'));
+    }
     setSubmitting(false);
   };
 

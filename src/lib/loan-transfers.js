@@ -6,10 +6,13 @@ export async function generateLoanTransferReference(type) {
   return data;
 }
 
-export async function uploadLoanReceipt({ orgId, transferId, file }) {
-  const ext = file.name.split('.').pop();
-  const path = `${orgId}/${transferId}.${ext}`;
-  const { error } = await supabase.storage.from('loan-receipts').upload(path, file, { upsert: true });
+// Upload using the REFERENCE as the filename (exists before the row is created)
+export async function uploadLoanReceipt({ orgId, key, file }) {
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = `${orgId}/${key}.${ext}`;
+  const { error } = await supabase.storage
+    .from('loan-receipts')
+    .upload(path, file, { upsert: true });
   if (error) throw error;
   return path;
 }

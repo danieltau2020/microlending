@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase.js';
 import { Button, Input, Card } from '../../components/ui.jsx';
 import { Wallet } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function SignIn() {
   const [loading, setLoading] = useState(false);
@@ -36,26 +37,13 @@ export default function SignIn() {
     setLoading(false);
     
     if (error) {
-      const msg = getErrorMessage(error).toLowerCase();
-      
-      if (msg.includes('invalid login credentials') || msg.includes('invalid email or password')) {
-        toast.error('Invalid email or password. Please check and try again.', { duration: 4000 });
-      } else if (msg.includes('email not confirmed') || msg.includes('not been confirmed')) {
-        toast.error(
-          'Please verify your email first. Check your inbox for the 8-digit code.',
-          { duration: 5000, icon: '📧' }
-        );
-        setTimeout(() => {
-          nav('/verify-email', { state: { email: data.email } });
-        }, 1500);
-      } else if (msg.includes('too many requests') || msg.includes('rate limit')) {
-        toast.error('Too many login attempts. Please wait a minute and try again.', { duration: 5000 });
-      } else {
-        toast.error(getErrorMessage(error) || 'Could not sign in. Please try again.', { duration: 4000 });
+      toast.error(friendlyError(error, 'Invalid email or password.'));
+      if ((error.message || '').toLowerCase().includes('not confirmed')) {
+        setTimeout(() => nav('/verify-email', { state: { email: data.email } }), 1500);
       }
       return;
     }
-    
+        
     toast.success('Welcome back!');
     nav('/app');
   };

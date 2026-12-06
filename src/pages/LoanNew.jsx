@@ -7,6 +7,7 @@ import { useOrg } from '../context/OrgContext.jsx';
 import { Card, Button, Input, Select, Textarea } from '../components/ui.jsx';
 import { kina } from '../lib/format.js';
 import { addDays, format, parseISO } from 'date-fns';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function LoanNew() {
   const { org, settings } = useOrg();
@@ -54,7 +55,7 @@ export default function LoanNew() {
       created_by: (await supabase.auth.getUser()).data.user?.id
     }).select().single();
 
-    if (error) { setLoading(false); return toast.error(error.message); }
+    if (error) { setLoading(false); return toast.error(friendlyError($1)); }
     setLoading(false);
     toast.success('Loan created. Record disbursement to activate.');
     nav(`/app/loans/${newLoan.id}`);

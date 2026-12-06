@@ -5,6 +5,7 @@ import { Card, Button, Input, Select, Modal, Table, Badge } from '../../componen
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { UserPlus } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function Team() {
   const { org, membership } = useOrg();
@@ -52,7 +53,7 @@ function InviteModal({ open, onClose, onInvited }) {
       expires_at: new Date(Date.now() + 7 * 86400000).toISOString()
     });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError($1));
     toast.success('Invite created.');
     reset(); onClose(); onInvited();
   };

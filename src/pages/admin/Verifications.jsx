@@ -6,6 +6,7 @@ import { kina } from '../../lib/format.js';
 import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Check, X, Eye, ShieldAlert } from 'lucide-react';
+import { friendlyError } from '@/lib/errors.js';
 
 export default function Verifications() {
   const [isAdmin, setIsAdmin] = useState(null);
@@ -38,7 +39,7 @@ export default function Verifications() {
       await approvePayment(p.id);
       toast.success('Payment approved. Subscription activated.');
       load();
-    } catch (e) { toast.error(e.message || 'Failed to approve.'); }
+    } catch (e) { toast.error(friendlyError(e, 'Could not approve this payment. Please try again.')); }
   };
 
   const handleReject = async () => {
@@ -47,7 +48,7 @@ export default function Verifications() {
       toast.success('Payment rejected.');
       setRejectModal(null); setReason('');
       load();
-    } catch (e) { toast.error(e.message || 'Failed to reject.'); }
+    } catch (e) { toast.error(friendlyError(e, 'Could not reject this payment. Please try again.')); }
   };
 
   return (
