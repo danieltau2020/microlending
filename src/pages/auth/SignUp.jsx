@@ -13,6 +13,43 @@ export default function SignUp() {
   const nav = useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm();
 
+  // Helper to safely extract error message as string
+  const getErrorMessage = (error) => {
+    if (!error) return 'An unexpected error occurred.';
+    
+    // If error.message is already a string, use it
+    if (typeof error.message === 'string') {
+      return error.message;
+    }
+    
+    // If error itself is a string
+    if (typeof error === 'string') {
+      return error;
+    }
+    
+    // If error has nested properties
+    if (error.error_description) {
+      return error.error_description;
+    }
+    
+    if (error.error?.message) {
+      return String(error.error.message);
+    }
+    
+    if (error.msg) {
+      return String(error.msg);
+    }
+    
+    // Last resort: stringify and clean up
+    try {
+      const str = JSON.stringify(error);
+      // Remove curly braces and quotes for readability
+      return str.replace(/[{}"\\]/g, '').trim() || 'An error occurred. Please try again.';
+    } catch {
+      return 'An error occurred. Please try again.';
+    }
+  };
+
   const onSubmit = async (data) => {
     setLoading(true);
     
@@ -30,8 +67,7 @@ export default function SignUp() {
     setLoading(false);
     
     if (error) {
-      // Handle specific error cases with friendly messages
-      const msg = error.message.toLowerCase();
+      const msg = getErrorMessage(error).toLowerCase();
       
       if (msg.includes('already registered') || msg.includes('already been registered')) {
         toast.error(
@@ -44,8 +80,13 @@ export default function SignUp() {
         toast.error('Please enter a valid email address.', { duration: 4000 });
       } else if (msg.includes('rate limit')) {
         toast.error('Too many signup attempts. Please wait a few minutes and try again.', { duration: 5000 });
+      } else if (msg.includes('duplicate') || msg.includes('exists')) {
+        toast.error(
+          'This email is already registered. Please sign in instead.',
+          { duration: 5000, icon: '📧' }
+        );
       } else {
-        toast.error(error.message || 'Could not create account. Please try again.', { duration: 4000 });
+        toast.error(msg || 'Could not create account. Please try again.', { duration: 4000 });
       }
       return;
     }
@@ -64,7 +105,7 @@ export default function SignUp() {
     }, 1500);
   };
 
-  // Success state: show friendly message if user already signed up
+  // Success state
   if (success) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 to-white p-4">

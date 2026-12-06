@@ -11,6 +11,22 @@ export default function SignIn() {
   const nav = useNavigate();
   const { register, handleSubmit, formState: { errors } } = useForm();
 
+  // Helper to safely extract error message as string
+  const getErrorMessage = (error) => {
+    if (!error) return 'An unexpected error occurred.';
+    if (typeof error.message === 'string') return error.message;
+    if (typeof error === 'string') return error;
+    if (error.error_description) return error.error_description;
+    if (error.error?.message) return String(error.error.message);
+    if (error.msg) return String(error.msg);
+    try {
+      const str = JSON.stringify(error);
+      return str.replace(/[{}"\\]/g, '').trim() || 'An error occurred.';
+    } catch {
+      return 'An error occurred.';
+    }
+  };
+
   const onSubmit = async (data) => {
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ 
@@ -20,7 +36,7 @@ export default function SignIn() {
     setLoading(false);
     
     if (error) {
-      const msg = error.message.toLowerCase();
+      const msg = getErrorMessage(error).toLowerCase();
       
       if (msg.includes('invalid login credentials') || msg.includes('invalid email or password')) {
         toast.error('Invalid email or password. Please check and try again.', { duration: 4000 });
@@ -29,14 +45,13 @@ export default function SignIn() {
           'Please verify your email first. Check your inbox for the 8-digit code.',
           { duration: 5000, icon: '📧' }
         );
-        // Redirect to verification page with the email
         setTimeout(() => {
           nav('/verify-email', { state: { email: data.email } });
         }, 1500);
       } else if (msg.includes('too many requests') || msg.includes('rate limit')) {
         toast.error('Too many login attempts. Please wait a minute and try again.', { duration: 5000 });
       } else {
-        toast.error(error.message || 'Could not sign in. Please try again.', { duration: 4000 });
+        toast.error(getErrorMessage(error) || 'Could not sign in. Please try again.', { duration: 4000 });
       }
       return;
     }
