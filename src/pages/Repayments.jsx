@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { useOrg } from '../context/OrgContext.jsx';
-import { Card, Table, Spinner, Button, Modal, Select, Input, Textarea } from '../components/ui.jsx';
+import { Card, Table, Spinner, Button, Modal, Select, Input, Textarea, Badge } from '../components/ui.jsx';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Wallet } from 'lucide-react';
 import { kina, shortDate } from '../lib/format.js';
 import { friendlyError } from '../lib/errors.js';
 
@@ -16,6 +16,7 @@ export default function Repayments() {
   const [customers, setCustomers] = useState([]);
   const [loans, setLoans] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState('');
+  const [customerBalance, setCustomerBalance] = useState(0);
 
   const load = async () => {
     setLoading(true);
@@ -28,30 +29,45 @@ export default function Repayments() {
     setLoading(false);
   };
 
+  // Only load customers who have active/overdue loans
   const loadCustomers = async () => {
     const { data } = await supabase
       .from('customers')
-      .select('id, full_name')
+      .select('id, full_name, loans!inner(id, balance, status)')
       .eq('org_id', org.id)
+      .in('loans.status', ['active', 'overdue'])
       .order('full_name');
-    setCustomers(data || []);
+
+    // Deduplicate customers (one customer might have multiple active loans)
+    const unique = new Map();
+    (data || []).forEach(c => {
+      if (!unique.has(c.id)) {
+        unique.set(c.id, { id: c.id, full_name: c.full_name });
+      }
+    });
+    setCustomers(Array.from(unique.values()));
   };
 
   const loadLoans = async (customerId) => {
     if (!customerId) {
       setLoans([]);
+      setCustomerBalance(0);
       return;
     }
     const { data } = await supabase
       .from('loans')
-      .select('id, loan_number, balance, status')
+      .select('id, loan_number, balance, status, due_date')
       .eq('customer_id', customerId)
       .in('status', ['active', 'overdue'])
       .order('due_date');
     setLoans(data || []);
+
+    // Calculate total outstanding balance for this customer
+    const total = (data || []).reduce((sum, l) => sum + Number(l.balance), 0);
+    setCustomerBalance(total);
   };
 
-  useEffect(() => { 
+  useEffect(() => {
     if (org) {
       load();
       loadCustomers();
@@ -77,7 +93,7 @@ export default function Repayments() {
             { key: 'recorded_at', label: 'Date', render: r => shortDate(r.recorded_at) },
             { key: 'customer', label: 'Customer', render: r => r.loans?.customers?.full_name },
             { key: 'loan', label: 'Loan', render: r => r.loans?.loan_number },
-            { key: 'method', label: 'Method', render: r => r.method.replace('_',' ') },
+            { key: 'method', label: 'Method', render: r => r.method.replace('_', ' ') },
             { key: 'reference', label: 'Reference' },
             { key: 'amount', label: 'Amount', render: r => <span className="font-semibold text-emerald-600">{kina(r.amount)}</span> }
           ]}
@@ -86,25 +102,25 @@ export default function Repayments() {
         />
       </Card>
 
-      <RepaymentModal 
-        open={modalOpen} 
-        onClose={() => setModalOpen(false)} 
-        onSaved={() => { load(); setModalOpen(false); }}
+      <RepaymentModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSaved={() => { load(); loadCustomers(); setModalOpen(false); }}
         customers={customers}
         loans={loans}
         selectedCustomer={selectedCustomer}
         setSelectedCustomer={setSelectedCustomer}
         loadLoans={loadLoans}
+        customerBalance={customerBalance}
         org={org}
       />
     </div>
   );
 }
 
-function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCustomer, setSelectedCustomer, loadLoans, org }) {
+function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCustomer, setSelectedCustomer, loadLoans, customerBalance, org }) {
   const { register, handleSubmit, reset, watch, formState: { errors } } = useForm();
   const [loading, setLoading] = useState(false);
-  const selectedLoan = watch('loan_id');
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -120,6 +136,7 @@ function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCust
       if (error) throw error;
       toast.success('Repayment recorded.');
       reset();
+      setSelectedCustomer('');
       onSaved();
     } catch (e) {
       toast.error(friendlyError(e, 'Could not record repayment.'));
@@ -131,17 +148,34 @@ function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCust
     const customerId = e.target.value;
     setSelectedCustomer(customerId);
     loadLoans(customerId);
-    reset({ loan_id: '', amount: '', method: 'cash', reference: '' });
+    reset({ loan_id: '', amount: '', method: 'cash', reference: '', notes: '' });
+  };
+
+  const handleClose = () => {
+    reset();
+    setSelectedCustomer('');
+    setCustomerBalance(0);
+    onClose();
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Record Repayment" size="md"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="repay-form" type="submit" loading={loading}>Save</Button></>}>
+    <Modal open={open} onClose={handleClose} title="Record Repayment" size="md"
+      footer={<><Button variant="secondary" onClick={handleClose}>Cancel</Button><Button form="repay-form" type="submit" loading={loading}>Save</Button></>}>
       <form id="repay-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <Select label="Customer" {...register('customer_id', { required: 'Required' })} error={errors.customer_id?.message} onChange={handleCustomerChange} value={selectedCustomer}>
           <option value="">Select customer…</option>
           {customers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
         </Select>
+
+        {selectedCustomer && (
+          <div className="rounded-lg bg-brand-50 p-3 flex items-center gap-3">
+            <Wallet className="h-5 w-5 text-brand-600" />
+            <div>
+              <div className="text-xs text-slate-500">Total Outstanding Balance</div>
+              <div className="text-lg font-bold text-brand-700">{kina(customerBalance)}</div>
+            </div>
+          </div>
+        )}
 
         <Select label="Loan" {...register('loan_id', { required: 'Required' })} error={errors.loan_id?.message} disabled={!selectedCustomer}>
           <option value="">Select loan…</option>
@@ -152,7 +186,7 @@ function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCust
           ))}
         </Select>
 
-        <Input label="Amount (PGK)" type="number" step="0.01" {...register('amount', { required: 'Required', min: 0.01 })} error={errors.amount?.message} />
+        <Input label="Amount (PGK)" type="number" step="0.01" {...register('amount', { required: 'Required', min: 0.01 })} error={errors.amount?.message} placeholder={customerBalance > 0 ? `e.g. ${customerBalance.toFixed(2)}` : ''} />
 
         <Select label="Method" {...register('method', { required: 'Required' })}>
           <option value="cash">Cash</option>
