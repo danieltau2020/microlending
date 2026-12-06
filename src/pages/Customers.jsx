@@ -103,7 +103,9 @@ function CustomerModal({ open, onClose, initial, onSaved }) {
   const { register, handleSubmit, reset, formState: { errors } } = useForm();
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => { if (open) reset(initial || { trust_tier: 'new' }); }, [open, initial, reset]);
+  useEffect(() => { 
+    if (open) reset(initial || { trust_tier: 'new', bank_name: 'bsp' }); 
+  }, [open, initial, reset]);
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -112,29 +114,70 @@ function CustomerModal({ open, onClose, initial, onSaved }) {
     if (initial?.id) res = await supabase.from('customers').update(payload).eq('id', initial.id);
     else res = await supabase.from('customers').insert(payload);
     setLoading(false);
-    if (res.error) return toast.error(friendlyError($1));
+    if (res.error) return toast.error(friendlyError(res.error, 'Could not save customer.'));
     toast.success(initial?.id ? 'Customer updated.' : 'Customer added.');
     onSaved(); onClose();
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={initial?.id ? 'Edit Customer' : 'New Customer'}
+    <Modal open={open} onClose={onClose} title={initial?.id ? 'Edit Customer' : 'New Customer'} size="lg"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="cust-form" type="submit" loading={loading}>Save</Button></>}>
-      <form id="cust-form" onSubmit={handleSubmit(onSubmit)} className="grid gap-4 md:grid-cols-2">
-        <Input label="Full name" {...register('full_name', { required: 'Required' })} error={errors.full_name?.message} />
-        <Input label="Phone" {...register('phone')} />
-        <Input label="Email" type="email" {...register('email')} />
-        <Input label="NID Number" {...register('nid_number')} />
-        <Input label="Employer" {...register('employer')} />
-        <Input label="Employment ID" {...register('employment_id')} />
-        <Input label="Suburb / Settlement" {...register('suburb')} />
-        <Select label="Trust tier" {...register('trust_tier')}>
-          <option value="new">New</option><option value="trusted">Trusted</option>
-          <option value="vip">VIP</option><option value="blacklisted">Blacklisted</option>
-        </Select>
-        <Input label="Guarantor name" {...register('guarantor_name')} />
-        <Input label="Guarantor phone" {...register('guarantor_phone')} />
-        <div className="md:col-span-2"><Input label="Notes" {...register('notes')} /></div>
+      <form id="cust-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Personal Details */}
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Personal Details</h3>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Input label="Full name" {...register('full_name', { required: 'Required' })} error={errors.full_name?.message} />
+            <Input label="Phone" {...register('phone')} />
+            <Input label="Email" type="email" {...register('email')} />
+            <Input label="NID Number" {...register('nid_number')} />
+            <Input label="Employer" {...register('employer')} />
+            <Input label="Employment ID" {...register('employment_id')} />
+            <Input label="Suburb / Settlement" {...register('suburb')} />
+            <Select label="Trust tier" {...register('trust_tier')}>
+              <option value="new">New</option>
+              <option value="trusted">Trusted</option>
+              <option value="vip">VIP</option>
+              <option value="blacklisted">Blacklisted</option>
+            </Select>
+          </div>
+        </div>
+
+        {/* Bank Account Details */}
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Bank Account (for loan disbursement)</h3>
+          <div className="rounded-lg bg-blue-50 p-3 text-xs text-blue-800 mb-3">
+            💡 This is where you'll send the loan money. Make sure the account details are correct.
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Select label="Bank" {...register('bank_name')}>
+              <option value="bsp">BSP (Bank of South Pacific)</option>
+              <option value="credit_bank">Credit Bank</option>
+              <option value="kina_bank">Kina Bank</option>
+              <option value="tisa_bank">Tisa Bank</option>
+              <option value="pngbc">PNG Banking Corporation</option>
+              <option value="other">Other</option>
+            </Select>
+            <Input label="Branch Code / BSB" {...register('bank_branch')} placeholder="e.g. 011" />
+            <Input label="Account number" {...register('bank_account_number')} placeholder="e.g. 12345678" />
+            <Input label="Account name (as shown on account)" {...register('bank_account_name')} placeholder="e.g. John Kila" />
+          </div>
+        </div>
+
+        {/* Guarantor */}
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Guarantor (optional)</h3>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Input label="Guarantor name" {...register('guarantor_name')} />
+            <Input label="Guarantor phone" {...register('guarantor_phone')} />
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Notes</h3>
+          <Input label="Notes" as="textarea" {...register('notes')} />
+        </div>
       </form>
     </Modal>
   );

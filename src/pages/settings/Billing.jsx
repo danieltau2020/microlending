@@ -166,30 +166,36 @@ function PlanCard({ tier, plan, current, banks, org, onSubmitted }) {
             <div className="mt-1 text-xs text-slate-500">Put this EXACTLY in the payment description</div>
           </div>
 
+          <div className="rounded-lg bg-blue-50 p-3 text-xs text-blue-800">
+            <b>How to pay:</b> Transfer <b>PGK {plan.price.toFixed(2)}</b> to one of the bank accounts below, and include reference <b>{reference}</b> in the description. Then upload your receipt.
+          </div>
+
           <div className="space-y-2">
             <div className="rounded-lg border border-slate-200 bg-white p-3">
-              <div className="flex items-center gap-2 font-semibold text-slate-800"><Building2 className="h-4 w-4" /> {banks.bsp_bank_name}</div>
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <Building2 className="h-4 w-4" /> {banks.bsp_bank_name}
+              </div>
               <div className="mt-1 text-xs text-slate-600">Account name: <b>{banks.bsp_account_name}</b></div>
               <div className="text-xs text-slate-600">Account number: <b className="font-mono">{banks.bsp_account_number}</b></div>
               {banks.bsp_branch && <div className="text-xs text-slate-600">Branch: {banks.bsp_branch}</div>}
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-3">
-              <div className="flex items-center gap-2 font-semibold text-slate-800"><Building2 className="h-4 w-4" /> {banks.credit_bank_name}</div>
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <Building2 className="h-4 w-4" /> {banks.credit_bank_name}
+              </div>
               <div className="mt-1 text-xs text-slate-600">Account name: <b>{banks.credit_account_name}</b></div>
               <div className="text-xs text-slate-600">Account number: <b className="font-mono">{banks.credit_account_number}</b></div>
               {banks.credit_branch && <div className="text-xs text-slate-600">Branch: {banks.credit_branch}</div>}
             </div>
           </div>
 
-          <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-            <b>Important:</b> Transfer exactly <b>PGK {plan.price.toFixed(2)}</b> and include reference <b>{reference}</b> in the description.
-          </div>
-
           <Select label="Which bank did you use?" value={bankUsed} onChange={e => setBankUsed(e.target.value)}>
-            <option value="bsp">BSP</option><option value="credit_bank">Credit Bank</option><option value="other">Other bank</option>
+            <option value="bsp">BSP</option>
+            <option value="credit_bank">Credit Bank</option>
+            <option value="other">Other bank</option>
           </Select>
 
-          <Input label="Your name (on the receipt)" value={payerName} onChange={e => setPayerName(e.target.value)} />
+          <Input label="Your name (as shown on the receipt)" value={payerName} onChange={e => setPayerName(e.target.value)} />
 
           <Button className="w-full" onClick={() => setStep('upload')}>I've made the transfer — upload receipt</Button>
           <Button variant="ghost" className="w-full" onClick={() => setStep(null)}>Cancel</Button>

@@ -52,6 +52,33 @@ export default function CustomerProfile() {
         </div>
       </Card>
 
+      // Add this after the MiniStat grid, before the Loan History card
+      {(c.bank_name || c.bank_account_number) && (
+        <Card>
+          <h3 className="mb-3 font-semibold">Bank Account Details</h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="text-xs text-slate-500">Bank</div>
+              <div className="mt-1 font-semibold text-slate-900">
+                {c.bank_name === 'bsp' ? 'BSP' : c.bank_name === 'credit_bank' ? 'Credit Bank' : c.bank_name === 'kina_bank' ? 'Kina Bank' : c.bank_name === 'tisa_bank' ? 'Tisa Bank' : c.bank_name === 'pngbc' ? 'PNG Banking Corp' : c.bank_name || '—'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="text-xs text-slate-500">Branch Code / BSB</div>
+              <div className="mt-1 font-mono font-semibold text-slate-900">{c.bank_branch || '—'}</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="text-xs text-slate-500">Account Number</div>
+              <div className="mt-1 font-mono font-semibold text-slate-900">{c.bank_account_number || '—'}</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="text-xs text-slate-500">Account Name</div>
+              <div className="mt-1 font-semibold text-slate-900">{c.bank_account_name || '—'}</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
       <Card>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-semibold">Loan History</h3>

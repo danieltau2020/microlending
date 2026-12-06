@@ -49,13 +49,13 @@ export default function PlatformSettings() {
           <Input label="Bank name" {...register('bsp_bank_name')} />
           <Input label="Account name" {...register('bsp_account_name')} />
           <Input label="Account number" {...register('bsp_account_number')} />
-          <Input label="Branch" {...register('bsp_branch')} />
+          <Input label="Branch Code / BSB" {...register('bsp_branch')} placeholder="e.g. 303" />
 
           <h3 className="md:col-span-2 mt-4 font-semibold">Credit Bank Account</h3>
           <Input label="Bank name" {...register('credit_bank_name')} />
           <Input label="Account name" {...register('credit_account_name')} />
           <Input label="Account number" {...register('credit_account_number')} />
-          <Input label="Branch" {...register('credit_branch')} />
+          <Input label="Branch Code / BSB" {...register('credit_branch')} placeholder="e.g. 001" />
 
           <h3 className="md:col-span-2 mt-4 font-semibold">Support</h3>
           <Input label="Support email" {...register('support_email')} />
