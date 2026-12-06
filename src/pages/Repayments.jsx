@@ -1,33 +1,75 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { useOrg } from '../context/OrgContext.jsx';
-import { Card, Table, Spinner } from '../components/ui.jsx';
+import { Card, Table, Spinner, Button, Modal, Select, Input, Textarea } from '../components/ui.jsx';
+import { useForm } from 'react-hook-form';
+import toast from 'react-hot-toast';
+import { Plus } from 'lucide-react';
 import { kina, shortDate } from '../lib/format.js';
+import { friendlyError } from '../lib/errors.js';
 
 export default function Repayments() {
   const { org } = useOrg();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [loans, setLoans] = useState([]);
+  const [selectedCustomer, setSelectedCustomer] = useState('');
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
-        .from('repayments')
-        .select('*, loans!inner(loan_number, customer_id, customers(full_name))')
-        .eq('org_id', org.id)
-        .order('recorded_at', { ascending: false });
-      setRows(data || []);
-      setLoading(false);
-    })();
+  const load = async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from('repayments')
+      .select('*, loans!inner(loan_number, customer_id, customers(full_name))')
+      .eq('org_id', org.id)
+      .order('recorded_at', { ascending: false });
+    setRows(data || []);
+    setLoading(false);
+  };
+
+  const loadCustomers = async () => {
+    const { data } = await supabase
+      .from('customers')
+      .select('id, full_name')
+      .eq('org_id', org.id)
+      .order('full_name');
+    setCustomers(data || []);
+  };
+
+  const loadLoans = async (customerId) => {
+    if (!customerId) {
+      setLoans([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('loans')
+      .select('id, loan_number, balance, status')
+      .eq('customer_id', customerId)
+      .in('status', ['active', 'overdue'])
+      .order('due_date');
+    setLoans(data || []);
+  };
+
+  useEffect(() => { 
+    if (org) {
+      load();
+      loadCustomers();
+    }
   }, [org]);
 
   if (loading) return <Spinner />;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold">Repayments</h1>
-        <p className="text-sm text-slate-500">{rows.length} transactions</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Repayments</h1>
+          <p className="text-sm text-slate-500">{rows.length} transactions</p>
+        </div>
+        <Button onClick={() => setModalOpen(true)}>
+          <Plus className="h-4 w-4" /> Record Repayment
+        </Button>
       </div>
       <Card>
         <Table
@@ -43,6 +85,87 @@ export default function Repayments() {
           empty={<div className="py-10 text-center text-sm text-slate-500">No repayments yet.</div>}
         />
       </Card>
+
+      <RepaymentModal 
+        open={modalOpen} 
+        onClose={() => setModalOpen(false)} 
+        onSaved={() => { load(); setModalOpen(false); }}
+        customers={customers}
+        loans={loans}
+        selectedCustomer={selectedCustomer}
+        setSelectedCustomer={setSelectedCustomer}
+        loadLoans={loadLoans}
+        org={org}
+      />
     </div>
+  );
+}
+
+function RepaymentModal({ open, onClose, onSaved, customers, loans, selectedCustomer, setSelectedCustomer, loadLoans, org }) {
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm();
+  const [loading, setLoading] = useState(false);
+  const selectedLoan = watch('loan_id');
+
+  const onSubmit = async (data) => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.from('repayments').insert({
+        org_id: org.id,
+        loan_id: data.loan_id,
+        amount: Number(data.amount),
+        method: data.method,
+        reference: data.reference || null,
+        recorded_by: (await supabase.auth.getUser()).data.user?.id
+      });
+      if (error) throw error;
+      toast.success('Repayment recorded.');
+      reset();
+      onSaved();
+    } catch (e) {
+      toast.error(friendlyError(e, 'Could not record repayment.'));
+    }
+    setLoading(false);
+  };
+
+  const handleCustomerChange = (e) => {
+    const customerId = e.target.value;
+    setSelectedCustomer(customerId);
+    loadLoans(customerId);
+    reset({ loan_id: '', amount: '', method: 'cash', reference: '' });
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Record Repayment" size="md"
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button form="repay-form" type="submit" loading={loading}>Save</Button></>}>
+      <form id="repay-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <Select label="Customer" {...register('customer_id', { required: 'Required' })} error={errors.customer_id?.message} onChange={handleCustomerChange} value={selectedCustomer}>
+          <option value="">Select customer…</option>
+          {customers.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+        </Select>
+
+        <Select label="Loan" {...register('loan_id', { required: 'Required' })} error={errors.loan_id?.message} disabled={!selectedCustomer}>
+          <option value="">Select loan…</option>
+          {loans.map(l => (
+            <option key={l.id} value={l.id}>
+              {l.loan_number} — Balance: {kina(l.balance)} (Due: {shortDate(l.due_date)})
+            </option>
+          ))}
+        </Select>
+
+        <Input label="Amount (PGK)" type="number" step="0.01" {...register('amount', { required: 'Required', min: 0.01 })} error={errors.amount?.message} />
+
+        <Select label="Method" {...register('method', { required: 'Required' })}>
+          <option value="cash">Cash</option>
+          <option value="bsp_transfer">BSP Transfer</option>
+          <option value="credit_bank_transfer">Credit Bank Transfer</option>
+          <option value="kina_transfer">Kina Bank Transfer</option>
+          <option value="other">Other</option>
+        </Select>
+
+        <Input label="Reference / Receipt #" {...register('reference')} placeholder="e.g. bank transfer reference" />
+
+        <Textarea label="Notes (optional)" {...register('notes')} />
+      </form>
+    </Modal>
   );
 }
