@@ -6,137 +6,70 @@ const OrgContext = createContext(null);
 
 export function OrgProvider({ children }) {
   const { user } = useAuth();
+  const userId = user?.id; // depend on the stable id, not the object reference
   const [org, setOrg] = useState(null);
   const [membership, setMembership] = useState(null);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      setOrg(null);
-      setMembership(null);
-      setSettings(null);
+    if (!userId) {
+      setOrg(null); setMembership(null); setSettings(null);
       setLoading(false);
       return;
     }
 
     let cancelled = false;
 
-    (async () => {
+    const load = async () => {
       try {
-        // Query membership - simple select, no joins
-        const { data: mems, error: memErr } = await supabase
-          .from('organization_members')
-          .select('org_id, role')
-          .eq('user_id', user.id)
-          .limit(1);
+        // 1. Read via SECURITY DEFINER function (bypasses RLS, no recursion)
+        const { data, error } = await supabase.rpc('get_my_org');
+        if (error) throw error;
 
-        if (memErr) {
-          console.error('Membership query error:', memErr);
-          if (!cancelled) setLoading(false);
+        if (!cancelled && data?.org) {
+          setOrg(data.org);
+          setMembership(data.membership);
+          setSettings(data.settings);
+          setLoading(false);
           return;
         }
 
-        if (mems && mems.length > 0) {
-          // Found membership - fetch org details
-          const mem = mems[0];
-          setMembership({ org_id: mem.org_id, role: mem.role });
+        // 2. No org yet → create one (idempotent), then re-read
+        const businessName = user.user_metadata?.business_name || user.email;
+        const { error: createErr } = await supabase.rpc('setup_new_org', {
+          p_user_id: userId,
+          p_org_name: businessName,
+        });
+        if (createErr) throw createErr;
 
-          const { data: orgData, error: orgErr } = await supabase
-            .from('organizations')
-            .select('*')
-            .eq('id', mem.org_id)
-            .single();
+        const { data: again, error: againErr } = await supabase.rpc('get_my_org');
+        if (againErr) throw againErr;
 
-          if (orgErr) {
-            console.error('Org query error:', orgErr);
-            if (!cancelled) setLoading(false);
-            return;
-          }
-
-          if (!cancelled) {
-            setOrg(orgData);
-            
-            // Fetch settings
-            const { data: s } = await supabase
-              .from('settings')
-              .select('*')
-              .eq('org_id', mem.org_id)
-              .maybeSingle();
-            
-            setSettings(s);
-            setLoading(false);
-          }
-        } else {
-          // No membership - create org
-          const businessName = user.user_metadata?.business_name || user.email;
-          
-          const { data: newOrgId, error: createErr } = await supabase.rpc('setup_new_org', {
-            p_user_id: user.id,
-            p_org_name: businessName
-          });
-
-          if (createErr) {
-            console.error('Failed to create org:', createErr);
-            if (!cancelled) setLoading(false);
-            return;
-          }
-
-          // Re-query membership
-          const { data: newMems } = await supabase
-            .from('organization_members')
-            .select('org_id, role')
-            .eq('user_id', user.id)
-            .limit(1);
-
-          if (!cancelled && newMems && newMems.length > 0) {
-            const mem = newMems[0];
-            setMembership({ org_id: mem.org_id, role: mem.role });
-
-            const { data: orgData } = await supabase
-              .from('organizations')
-              .select('*')
-              .eq('id', mem.org_id)
-              .single();
-
-            setOrg(orgData);
-
-            const { data: s } = await supabase
-              .from('settings')
-              .select('*')
-              .eq('org_id', mem.org_id)
-              .maybeSingle();
-
-            setSettings(s);
-          }
-          if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setOrg(again?.org ?? null);
+          setMembership(again?.membership ?? null);
+          setSettings(again?.settings ?? null);
+          setLoading(false);
         }
       } catch (err) {
-        console.error('OrgContext error:', err);
+        console.error('[OrgContext] load failed:', err);
         if (!cancelled) setLoading(false);
       }
-    })();
-
-    return () => {
-      cancelled = true;
     };
-  }, [user]);
+
+    load();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   const refresh = async () => {
-    if (!membership) return;
-    const { data: o } = await supabase
-      .from('organizations')
-      .select('*')
-      .eq('id', membership.org_id)
-      .single();
-    setOrg(o);
-    
-    const { data: s } = await supabase
-      .from('settings')
-      .select('*')
-      .eq('org_id', membership.org_id)
-      .maybeSingle();
-    setSettings(s);
+    const { data } = await supabase.rpc('get_my_org');
+    if (data?.org) {
+      setOrg(data.org);
+      setMembership(data.membership);
+      setSettings(data.settings);
+    }
   };
 
   return (
