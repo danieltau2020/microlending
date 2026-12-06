@@ -12,57 +12,64 @@ export function OrgProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) { 
-      setOrg(null); 
-      setMembership(null);
-      setLoading(false); 
-      return; 
+    if (!user) {
+      setOrg(null); setMembership(null); setSettings(null);
+      setLoading(false);
+      return;
     }
 
+    let cancelled = false;
+
     (async () => {
-      // 1. Try to find their existing organization membership
-      const { data: mem } = await supabase
+      // 1. Find membership — take the FIRST one (owner preferred), never assume single
+      const { data: mems, error: memErr } = await supabase
         .from('organization_members')
         .select('org_id, role, organizations!inner(*)')
         .eq('user_id', user.id)
-        .maybeSingle();
+        .order('role', { ascending: true }) // 'admin' < 'owner' < 'staff' alphabetically; owner/admin first
+        .limit(1);
+
+      if (memErr) { console.error('Membership query error:', memErr); setLoading(false); return; }
+
+      const mem = mems && mems.length ? mems[0] : null;
 
       if (mem) {
-        // User already has an org, load it
+        if (cancelled) return;
         setMembership({ org_id: mem.org_id, role: mem.role });
         setOrg(mem.organizations);
         const { data: s } = await supabase.from('settings').select('*').eq('org_id', mem.org_id).maybeSingle();
-        setSettings(s);
-      } else {
-        // 2. AUTO-ONBOARDING: User has no org. Create one for them!
-        const businessName = user.user_metadata?.business_name || user.email;
-        
-        // Call the database function we created in schema.sql
-        const { data: newOrgId, error } = await supabase.rpc('setup_new_org', {
-          p_user_id: user.id,
-          p_org_name: businessName
-        });
-
-        if (error) {
-          console.error('Failed to create org:', error);
-        } else if (newOrgId) {
-          // Reload membership now that it's created
-          const { data: newMem } = await supabase
-            .from('organization_members')
-            .select('org_id, role, organizations!inner(*)')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          if (newMem) {
-            setMembership({ org_id: newMem.org_id, role: newMem.role });
-            setOrg(newMem.organizations);
-            const { data: s } = await supabase.from('settings').select('*').eq('org_id', newMem.org_id).maybeSingle();
-            setSettings(s);
-          }
-        }
+        if (!cancelled) setSettings(s);
+        if (!cancelled) setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      // 2. No membership at all → create org ONCE
+      const businessName = user.user_metadata?.business_name || user.email;
+      const { data: newOrgId, error } = await supabase.rpc('setup_new_org', {
+        p_user_id: user.id,
+        p_org_name: businessName
+      });
+
+      if (error) { console.error('setup_new_org failed:', error); if (!cancelled) setLoading(false); return; }
+
+      // 3. Re-read the freshly created membership
+      const { data: newMems } = await supabase
+        .from('organization_members')
+        .select('org_id, role, organizations!inner(*)')
+        .eq('user_id', user.id)
+        .limit(1);
+
+      if (!cancelled && newMems && newMems.length) {
+        const nm = newMems[0];
+        setMembership({ org_id: nm.org_id, role: nm.role });
+        setOrg(nm.organizations);
+        const { data: s } = await supabase.from('settings').select('*').eq('org_id', nm.org_id).maybeSingle();
+        setSettings(s);
+      }
+      if (!cancelled) setLoading(false);
     })();
+
+    return () => { cancelled = true; };
   }, [user]);
 
   const refresh = async () => {
